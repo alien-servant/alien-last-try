@@ -3,108 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alien Last Try — Virtual Terminal</title>
+<title>Alien Last Try</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;background:#0b0b10;color:#eee;font-family:Arial,Helvetica,sans-serif;padding:16px}
-  h1{font-size:22px;margin:0 0 4px}
-  p{line-height:1.5}
-  .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
-  .panel{background:#16161d;border:1px solid #333;border-radius:10px;padding:14px;flex:1 1 340px;min-width:300px}
-  .panel h2{margin-top:0;font-size:18px}
-  #log{background:#000;border:1px solid #444;border-radius:8px;padding:10px;height:260px;overflow:auto;white-space:pre-wrap;font-family:monospace;font-size:14px}
-  #cmd{width:100%;padding:10px;font-size:16px;border-radius:8px;border:1px solid #555;background:#000;color:#0f0;margin-top:10px}
-  button{padding:10px 14px;font-size:15px;border-radius:8px;border:0;background:#c81e1e;color:#fff;cursor:pointer;margin-top:10px}
-  code{background:#222;padding:2px 5px;border-radius:4px}
-  canvas#display{width:100%;max-width:600px;aspect-ratio:1/1;background:#000;border:1px solid #555;border-radius:8px;image-rendering:pixelated;cursor:crosshair;display:block}
-  .info{font-family:monospace;font-size:14px}
-  canvas#zoom{width:120px;height:120px;background:#000;border:1px solid #555;image-rendering:pixelated;display:block;margin-top:8px}
+  html,body{margin:0;padding:0;background:#000;color:#eee;height:100%}
+  body{font-family:monospace;font-size:16px}
+  #log{white-space:pre-wrap;word-wrap:break-word;padding:12px 12px 60px}
+  #cmd{position:fixed;left:0;right:0;bottom:0;width:100%;padding:12px;background:#000;color:#eee;border:0;border-top:1px solid #222;font-family:monospace;font-size:16px;outline:none}
 </style>
 </head>
 <body>
-<h1>Alien Last Try — Virtual Terminal</h1>
-<p>A virtual terminal. It uses the = language to control virtual pixels on a virtual display. Nothing else.</p>
-
-<div class="wrap">
-  <div class="panel">
-    <h2>Screen 1 — Virtual Terminal</h2>
-    <p>Type a command and press Enter.</p>
-    <div id="log">Virtual terminal ready.
-Type =alienx to create the terminal.</div>
-    <input id="cmd" type="text" autocomplete="off" spellcheck="false" placeholder="Type =alienx and press Enter">
-    <button id="run" type="button">Enter</button>
-
-    <h2>The = language, in plain words</h2>
-    <p><code>=alienx</code> creates this terminal, made of virtual pixels.</p>
-    <p><code>=p10x</code> controls the pixels. There are <b>1200 x 1200 = 1,440,000</b> pixels.</p>
-    <p><code>=p10xp1</code> is pixel 1. <code>=p10xp2</code> is pixel 2. Pixel 1 is the top-left corner. Pixel 1200 ends the first row. Pixel 1201 starts the second row.</p>
-    <p><code>=p10xp1=16711680</code> sets pixel 1. The number after the second <code>=</code> is its RGB colour, from <b>0 to 16,777,215</b>.</p>
-    <p>A colour number is: <b>R x 65536 + G x 256 + B</b>. Red is 16711680. Green is 65280. Blue is 255. White is 16777215. Black is 0. Colour names work too: <code>=p10xp1=red</code></p>
-    <p>Combinations: <code>=p10xp1xp2xp3=255</code> sets pixels 1, 2 and 3. <code>=p10xp1-p5=255</code> sets pixels 1 to 5. <code>=p10xall=0</code> sets every pixel. <code>=p10xrow1=255</code> sets row 1. <code>=p10xcol1=255</code> sets column 1.</p>
-    <p>Read a pixel: <code>=p10xp1</code> with no number shows pixel 1.</p>
-    <p>Join actions with <code>+</code>: <code>=p10xp1=16711680+p10xp2=65280</code></p>
-    <p><code>=01x1</code> clears the display. <code>=01x2</code> fills it white. <code>=01x3</code> stripes. <code>=01x4</code> checkerboard. <code>=01x5</code> diagonal. Each number after <code>=01x</code> is a different function.</p>
-    <p><code>=10x</code> runs its own programs inside the virtual terminal. <code>=10xdemo</code> runs the demo program.</p>
-  </div>
-
-  <div class="panel">
-    <h2>Screen 2 — Virtual Display</h2>
-    <p>1200 x 1200 virtual pixels. Click the display to pick a pixel.</p>
-    <canvas id="display" width="1200" height="1200"></canvas>
-    <p class="info" id="picked">Pixel p1 — RGB 0 — R 0 G 0 B 0</p>
-    <p class="info" id="lit">Lit: 0 / 1,440,000</p>
-    <canvas id="zoom" width="20" height="20" aria-label="Zoomed view of the picked pixel area"></canvas>
-  </div>
-</div>
-
+<div id="log"></div>
+<input id="cmd" type="text" autocomplete="off" spellcheck="false" autofocus>
 <script>
 (function(){
-  var W = 1200, H = 1200, TOTAL = W * H;
-  var canvas = document.getElementById('display');
-  var ctx = canvas.getContext('2d');
-  var image = ctx.createImageData(W, H);
-  var data = image.data;
+  var TOTAL = 1440000;
   var pixels = new Uint32Array(TOTAL);
-  var lit = 0;
-  var created = false;
   var logEl = document.getElementById('log');
   var cmdEl = document.getElementById('cmd');
-  var pickedEl = document.getElementById('picked');
-  var litEl = document.getElementById('lit');
-  var zoom = document.getElementById('zoom');
-  var zoomCtx = zoom.getContext('2d');
-
   var NAMES = {red:16711680, green:65280, blue:255, white:16777215, black:0,
     yellow:16776960, cyan:65535, magenta:16711935, orange:16753920,
     purple:8388736, pink:16761035, grey:8421504, gray:8421504};
-
-  function say(text){ logEl.textContent += '\n' + text; logEl.scrollTop = logEl.scrollHeight; }
+  function say(text){ logEl.textContent += text + '\n'; window.scrollTo(0, document.body.scrollHeight); }
   function rgbOf(n){ return [ (n >> 16) & 255, (n >> 8) & 255, n & 255 ]; }
-
-  function setPixel(index, value){
-    var old = pixels[index];
-    if (old === value) return;
-    if (old === 0 && value !== 0) lit++;
-    if (old !== 0 && value === 0) lit--;
-    pixels[index] = value;
-    var rgb = rgbOf(value), o = index * 4;
-    data[o] = rgb[0]; data[o+1] = rgb[1]; data[o+2] = rgb[2]; data[o+3] = 255;
-  }
-  function paint(){ ctx.putImageData(image, 0, 0); litEl.textContent = 'Lit: ' + lit + ' / 1,440,000'; }
-  function fillAll(value){
-    pixels.fill(value);
-    var rgb = rgbOf(value);
-    for (var i = 0; i < TOTAL; i++){ var o = i * 4; data[o]=rgb[0]; data[o+1]=rgb[1]; data[o+2]=rgb[2]; data[o+3]=255; }
-    lit = value === 0 ? 0 : TOTAL;
-  }
-  function showPixel(n){
-    var rgb = rgbOf(pixels[n-1]);
-    pickedEl.textContent = 'Pixel p' + n + ' — RGB ' + pixels[n-1] + ' — R ' + rgb[0] + ' G ' + rgb[1] + ' B ' + rgb[2];
-    var x = (n - 1) % W, y = Math.floor((n - 1) / W);
-    var x0 = Math.max(0, Math.min(W - 20, x - 10)), y0 = Math.max(0, Math.min(H - 20, y - 10));
-    var part = ctx.getImageData(x0, y0, 20, 20);
-    zoomCtx.putImageData(part, 0, 0);
-  }
   function parseValue(text){
     text = String(text).trim().toLowerCase();
     if (text in NAMES) return NAMES[text];
@@ -119,11 +40,11 @@ Type =alienx to create the terminal.</div>
       var all = []; for (var i = 1; i <= TOTAL; i++) all.push(i); return all;
     }
     var m = spec.match(/^row(\d+)$/);
-    if (m){ var r = Number(m[1]); if (r < 1 || r > H) return null;
-      var row = []; for (var c = 0; c < W; c++) row.push((r-1)*W + c + 1); return row; }
+    if (m){ var r = Number(m[1]); if (r < 1 || r > 1200) return null;
+      var row = []; for (var c = 0; c < 1200; c++) row.push((r-1)*1200 + c + 1); return row; }
     m = spec.match(/^col(\d+)$/);
-    if (m){ var col = Number(m[1]); if (col < 1 || col > W) return null;
-      var out = []; for (var rr = 0; rr < H; rr++) out.push(rr*W + col); return out; }
+    if (m){ var col = Number(m[1]); if (col < 1 || col > 1200) return null;
+      var out = []; for (var rr = 0; rr < 1200; rr++) out.push(rr*1200 + col); return out; }
     m = spec.match(/^p(\d+)-p?(\d+)$/);
     if (m){ var a = Number(m[1]), b = Number(m[2]);
       if (a < 1 || b > TOTAL || a > b) return null;
@@ -136,73 +57,67 @@ Type =alienx to create the terminal.</div>
     }
     return null;
   }
-
   function runOne(part){
     part = part.trim();
     if (!part) return;
     if (part === '=alienx'){
-      fillAll(0); paint(); created = true; showPixel(1);
-      say('=alienx — terminal created. 1,440,000 virtual pixels, all black.');
+      pixels.fill(0);
+      say('=alienx');
       return;
     }
     if (/^=01x\d+$/.test(part)){
       var fn = Number(part.slice(4));
-      if (fn === 1){ fillAll(0); say('=01x1 — display cleared.'); }
-      else if (fn === 2){ fillAll(16777215); say('=01x2 — display filled white.'); }
+      if (fn === 1){ pixels.fill(0); say('=01x1'); }
+      else if (fn === 2){ pixels.fill(16777215); say('=01x2'); }
       else if (fn === 3){
-        for (var y = 0; y < H; y++){ var v = (y % 2 === 0) ? 16777215 : 0;
-          for (var x = 0; x < W; x++) setPixel(y*W+x, v); }
-        say('=01x3 — stripes.');
+        for (var y = 0; y < 1200; y++){ var v = (y % 2 === 0) ? 16777215 : 0;
+          for (var x = 0; x < 1200; x++) pixels[y*1200+x] = v; }
+        say('=01x3');
       }
       else if (fn === 4){
-        for (var yy = 0; yy < H; yy++) for (var xx = 0; xx < W; xx++)
-          setPixel(yy*W+xx, ((xx+yy) % 2 === 0) ? 16777215 : 0);
-        say('=01x4 — checkerboard.');
+        for (var yy = 0; yy < 1200; yy++) for (var xx = 0; xx < 1200; xx++)
+          pixels[yy*1200+xx] = ((xx+yy) % 2 === 0) ? 16777215 : 0;
+        say('=01x4');
       }
       else if (fn === 5){
-        fillAll(0);
-        for (var d = 0; d < W; d++) setPixel(d*W+d, 16711680);
-        say('=01x5 — diagonal, red.');
+        pixels.fill(0);
+        for (var d = 0; d < 1200; d++) pixels[d*1200+d] = 16711680;
+        say('=01x5');
       }
-      else { say(part + ' — no function assigned yet for that number.'); return; }
-      paint(); return;
-    }
-    if (part === '=10x' || part === '=10xdemo'){
-      fillAll(0);
-      for (var d = 0; d < W; d++) setPixel(d*W+d, 16711680);
-      for (var x = 0; x < W; x++){ setPixel(x, 255); setPixel((H-1)*W+x, 255); setPixel(x*W, 255); setPixel(x*W+W-1, 255); }
-      paint();
-      say('=10xdemo — program ran: red diagonal, blue border.');
+      else { say(part); }
       return;
     }
-    if (/^=10x/.test(part)){ say(part + ' — no program with that name yet. Try =10xdemo.'); return; }
+    if (part === '=10x' || part === '=10xdemo'){
+      pixels.fill(0);
+      for (var d = 0; d < 1200; d++) pixels[d*1200+d] = 16711680;
+      for (var x = 0; x < 1200; x++){ pixels[x] = 255; pixels[1199*1200+x] = 255; pixels[x*1200] = 255; pixels[x*1200+1199] = 255; }
+      say('=10xdemo');
+      return;
+    }
+    if (/^=10x/.test(part)){ say(part); return; }
     if (/^=p10x/.test(part)){
       var rest = part.slice(5);
       var eq = rest.indexOf('=');
       var spec, valueText;
       if (eq === -1){ spec = rest; valueText = null; }
       else { spec = rest.slice(0, eq); valueText = rest.slice(eq+1); }
-      if (!spec){ say('=p10x — add a pixel, for example =p10xp1=16711680'); return; }
+      if (!spec){ say(part); return; }
       var list = pixelList(spec);
-      if (!list){ say(part + ' — pixel not understood. Use p1 to p1440000, p1-p5, all, row1, or col1.'); return; }
+      if (!list){ say(part); return; }
       if (valueText === null || valueText === ''){
         if (list.length === 1){ var n = list[0], rgb = rgbOf(pixels[n-1]);
           say('p' + n + ' = ' + pixels[n-1] + ' (R ' + rgb[0] + ' G ' + rgb[1] + ' B ' + rgb[2] + ')');
-          showPixel(n);
-        } else { say(spec + ' — ' + list.length + ' pixels. Add =number to set them.'); }
+        } else { say(part); }
         return;
       }
       var value = parseValue(valueText);
-      if (value === null){ say(part + ' — colour must be 0 to 16777215, or a colour name.'); return; }
-      for (var i = 0; i < list.length; i++) setPixel(list[i]-1, value);
-      paint();
-      say(part + ' — done. ' + list.length + ' pixel(s) set to ' + value + '.');
-      if (list.length === 1) showPixel(list[0]);
+      if (value === null){ say(part); return; }
+      for (var i = 0; i < list.length; i++) pixels[list[i]-1] = value;
+      say(part);
       return;
     }
-    say(part + ' — not understood. Use =alienx, =p10x, =01x, or =10x.');
+    say(part);
   }
-
   function run(input){
     say('> ' + input);
     var parts = String(input).split('+');
@@ -212,20 +127,10 @@ Type =alienx to create the terminal.</div>
       runOne(p);
     }
   }
-
-  document.getElementById('run').addEventListener('click', function(){
-    var v = cmdEl.value.trim(); if (!v) return; cmdEl.value = ''; run(v);
+  cmdEl.addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){ var v = cmdEl.value.trim(); if (!v) return; cmdEl.value = ''; run(v); }
   });
-  cmdEl.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ var v = cmdEl.value.trim(); if (!v) return; cmdEl.value = ''; run(v); } });
-  canvas.addEventListener('click', function(e){
-    var r = canvas.getBoundingClientRect();
-    var x = Math.floor((e.clientX - r.left) / r.width * W);
-    var y = Math.floor((e.clientY - r.top) / r.height * H);
-    x = Math.max(0, Math.min(W-1, x)); y = Math.max(0, Math.min(H-1, y));
-    showPixel(y*W + x + 1);
-  });
-
-  fillAll(0); paint(); showPixel(1);
+  cmdEl.focus();
 })();
 </script>
 </body>
