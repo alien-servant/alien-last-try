@@ -32,6 +32,12 @@
     <div id="log">Virtual terminal ready.
 Type =alienx to create the terminal.</div>
     <p class="info" id="ipLine">IP: not set</p>
+    <div id="pingMenu" style="display:none;border:1px solid #555;border-radius:8px;padding:10px;margin-top:10px;background:#000">
+      <p style="margin:0 0 8px"><b>=ping menu</b></p>
+      <label style="display:block;font-size:14px;margin-bottom:8px">IP address<br><input id="menuIp" type="text" autocomplete="off" spellcheck="false" placeholder="1.2.3.4" style="width:100%;padding:8px;font-size:16px;margin-top:4px;background:#111;color:#eee;border:1px solid #555;border-radius:6px"></label>
+      <label style="display:block;font-size:14px;margin-bottom:8px">What is in the data packet — type whatever you want<br><input id="menuContent" type="text" autocomplete="off" spellcheck="false" placeholder="Type whatever you want" style="width:100%;padding:8px;font-size:16px;margin-top:4px;background:#111;color:#eee;border:1px solid #555;border-radius:6px"></label>
+      <button id="menuEnter" type="button">Enter</button>
+    </div>
     <input id="cmd" type="text" autocomplete="off" spellcheck="false" placeholder="Type =alienx and press Enter">
     <button id="run" type="button">Enter</button>
 
@@ -46,8 +52,8 @@ Type =alienx to create the terminal.</div>
     <p>Join actions with <code>+</code>: <code>=p10xp1=16711680+p10xp2=65280</code></p>
     <p><code>=01x1</code> clears the display. <code>=01x2</code> fills it white. <code>=01x3</code> stripes. <code>=01x4</code> checkerboard. <code>=01x5</code> diagonal. Each number after <code>=01x</code> is a different function.</p>
     <p><code>=10x</code> runs its own programs inside the virtual terminal. <code>=10xdemo</code> runs the demo program.</p>
-    <p><code>=ping=1.2.3.4</code> checks one IP address. One IP only, no ranges. A web page cannot send a real ICMP ping, so this is a browser web-connection check to that IP, not an ICMP ping. It only tells you in the terminal. It does not change any pixel. No web reply does not mean the IP is down. Setting the IP shows a menu in the terminal.</p>
-    <p><code>=packet</code> sends the packet out over the internet to the IP you set with <code>=ping</code>. Type <code>=packet</code> and press Enter. The IP is printed in the terminal. The packet is a frequency with vibration: 1000 Hz for 2 seconds, vibration double pulse where this device allows it, so a phone nearby can pick up the frequency and vibrate. It also sends one web request to that IP. A web page cannot send a raw network packet. It does not change any pixel.</p>
+    <p><code>=ping</code> creates a little menu in the terminal. Type the IP address and whatever you want in the data packet in the menu. Then click Enter in the menu. It automatically runs <code>=data packet</code> and sends the data packet over the internet. One IP only, no ranges. It does not change any pixel.</p>
+    <p><code>=data packet</code> sends the data packet over the internet to the IP in the menu, with whatever you typed in the menu in it. The IP and what is in the packet are printed in the terminal. The packet is a frequency with vibration: 1000 Hz for 2 seconds, vibration double pulse where this device allows it, so a phone nearby can pick up the frequency and vibrate. It also sends one web request to that IP. A web page cannot send a raw network packet. It does not change any pixel. No web reply does not mean the IP is down.</p>
   </div>
 
   <div class="panel">
@@ -84,12 +90,21 @@ Type =alienx to create the terminal.</div>
     purple:8388736, pink:16761035, grey:8421504, gray:8421504};
 
   function say(text){ logEl.textContent += '\n' + text; logEl.scrollTop = logEl.scrollHeight; }
-  function showMenu(){
-    ipLineEl.textContent = 'IP: ' + (pingIp || 'not set');
-    if (!pingIp) return;
+  var menuEl = document.getElementById('pingMenu');
+  var menuIpEl = document.getElementById('menuIp');
+  var menuContentEl = document.getElementById('menuContent');
+  function isIp(text){
+    var o = String(text).trim().split('.');
+    return o.length === 4 && o.every(function(x){ return /^\d+$/.test(x) && Number(x) >= 0 && Number(x) <= 255; });
+  }
+  function showMenu(prefillIp){
+    if (prefillIp) menuIpEl.value = prefillIp;
+    menuEl.style.display = 'block';
+    ipLineEl.textContent = 'IP: ' + (menuIpEl.value.trim() || pingIp || 'not set');
     say('--- MENU ---');
-    say('IP: ' + pingIp);
-    say('Type =packet and press Enter to send the packet out to this IP.');
+    say('Type the IP address and whatever you want in the data packet in the menu above.');
+    say('Then click Enter in the menu. It automatically runs =data packet.');
+    if (menuIpEl.value.trim()) say('IP: ' + menuIpEl.value.trim());
   }
   function playPacketTone(){
     try {
@@ -107,23 +122,33 @@ Type =alienx to create the terminal.</div>
       osc.stop(audio.currentTime + 2);
     } catch (e) {}
   }
-  function sendPacket(ip){
+  function sendPacket(ip, content){
+    pingIp = ip;
+    ipLineEl.textContent = 'IP: ' + ip;
+    say('=data packet');
     say('IP: ' + ip);
-    say('=packet — sending the packet out over the internet to ' + ip + '...');
+    say('Data packet: ' + (content || ''));
+    say('=data packet — sending the data packet over the internet to ' + ip + '...');
     say('Frequency: 1000 Hz for 2 seconds. Vibration: double pulse, where this device allows it. A phone nearby can pick up the frequency and vibrate.');
     playPacketTone();
     var start = performance.now();
     var controller = new AbortController();
     var timer = setTimeout(function(){ controller.abort(); }, 5000);
-    fetch('https://' + ip + '/', {method: 'POST', mode: 'no-cors', cache: 'no-store', signal: controller.signal, body: JSON.stringify({packet: 'data packet', ip: ip, time: new Date().toISOString()})})
+    fetch('https://' + ip + '/', {method: 'POST', mode: 'no-cors', cache: 'no-store', signal: controller.signal, body: JSON.stringify({packet: content || '', ip: ip, time: new Date().toISOString()})})
       .then(function(){
         clearTimeout(timer);
-        say('=packet — web request attempt finished in ' + Math.round(performance.now() - start) + ' ms to IP: ' + ip + '. This was one web request, not a raw network packet.');
+        say('=data packet — web request attempt finished in ' + Math.round(performance.now() - start) + ' ms to IP: ' + ip + '. This was one web request, not a raw network packet.');
       })
       .catch(function(err){
         clearTimeout(timer);
-        say('=packet — no web reply in ' + Math.round(performance.now() - start) + ' ms to IP: ' + ip + ' (' + (err && err.name ? err.name : 'no reply') + '). This does not mean the IP is down: it only means no web reply came back on https.');
+        say('=data packet — no web reply in ' + Math.round(performance.now() - start) + ' ms to IP: ' + ip + ' (' + (err && err.name ? err.name : 'no reply') + '). This does not mean the IP is down: it only means no web reply came back on https.');
       });
+  }
+  function runDataPacketFromMenu(){
+    var ip = menuIpEl.value.trim();
+    var content = menuContentEl.value;
+    if (!isIp(ip)){ say('=data packet — type one IP address in the menu first, for example 1.2.3.4'); return; }
+    sendPacket(ip, content);
   }
   function rgbOf(n){ return [ (n >> 16) & 255, (n >> 8) & 255, n & 255 ]; }
 
@@ -226,42 +251,25 @@ Type =alienx to create the terminal.</div>
       return;
     }
     if (/^=10x/.test(part)){ say(part + ' — no program with that name yet. Try =10xdemo.'); return; }
-    if (/^=packet/.test(part)){
-      var packetIp = part.slice(7).replace(/^=/, '').trim();
-      if (packetIp){
-        var pOctets = packetIp.split('.');
-        var pOk = pOctets.length === 4 && pOctets.every(function(o){ return /^\d+$/.test(o) && Number(o) >= 0 && Number(o) <= 255; });
-        if (!pOk){ say('=packet — that is not one IPv4 address. Use one IP, for example =packet=1.2.3.4'); return; }
-        pingIp = packetIp;
+    if (/^=data\s*packet/.test(part) || /^=datapacket/.test(part) || /^=packet/.test(part)){
+      var afterPacket = part.replace(/^=data\s*packet/, '').replace(/^=datapacket/, '').replace(/^=packet/, '').replace(/^=/, '').trim();
+      if (afterPacket && isIp(afterPacket)){ pingIp = afterPacket; menuIpEl.value = afterPacket; }
+      var menuIp = menuIpEl.value.trim();
+      var menuContent = menuContentEl.value;
+      if (afterPacket && !isIp(afterPacket)) menuContent = afterPacket;
+      if (!isIp(menuIp)){
         showMenu();
+        say('=data packet — type one IP address in the menu first, for example 1.2.3.4');
+        return;
       }
-      if (!pingIp){ say('=packet — no IP is set. Set one first, for example =ping=1.2.3.4'); return; }
-      sendPacket(pingIp);
+      sendPacket(menuIp, menuContent);
       return;
     }
     if (/^=ping/.test(part)){
       var ipText = part.slice(5).replace(/^=/, '').trim();
-      if (!ipText){ say('=ping — add one IP, for example =ping=1.2.3.4'); return; }
-      var octets = ipText.split('.');
-      var okIp = octets.length === 4 && octets.every(function(o){ return /^\d+$/.test(o) && Number(o) >= 0 && Number(o) <= 255; });
-      if (!okIp){ say('=ping — that is not one IPv4 address. Use one IP, for example =ping=1.2.3.4'); return; }
-      pingIp = ipText;
-      showMenu();
-      say('=ping ' + ipText + ' — browser web-connection check started. One IP only. This is not an ICMP ping: a web page cannot send ICMP ping packets.');
-      var start = performance.now();
-      var controller = new AbortController();
-      var timer = setTimeout(function(){ controller.abort(); }, 5000);
-      fetch('https://' + ipText + '/', {mode: 'no-cors', cache: 'no-store', signal: controller.signal})
-        .then(function(){
-          clearTimeout(timer);
-          var ms = Math.round(performance.now() - start);
-          say('=ping ' + ipText + ' — web reply in ' + ms + ' ms.');
-        })
-        .catch(function(err){
-          clearTimeout(timer);
-          var ms = Math.round(performance.now() - start);
-          say('=ping ' + ipText + ' — no web reply in ' + ms + ' ms (' + (err && err.name ? err.name : 'no reply') + '). This does not mean the IP is down: it only means no web reply came back on https.');
-        });
+      if (ipText && !isIp(ipText)){ say('=ping — that is not one IPv4 address. Use one IP, for example =ping=1.2.3.4'); return; }
+      if (ipText) pingIp = ipText;
+      showMenu(ipText || null);
       return;
     }
     if (/^=p10x/.test(part)){
@@ -288,7 +296,7 @@ Type =alienx to create the terminal.</div>
       if (list.length === 1) showPixel(list[0]);
       return;
     }
-    say(part + ' — not understood. Use =alienx, =p10x, =01x, =10x, =ping, or =packet.');
+    say(part + ' — not understood. Use =alienx, =p10x, =01x, =10x, =ping, or =data packet.');
   }
 
   function run(input){
@@ -305,6 +313,12 @@ Type =alienx to create the terminal.</div>
     }
   }
 
+  document.getElementById('menuEnter').addEventListener('click', function(){
+    say('> Enter — running =data packet');
+    runDataPacketFromMenu();
+  });
+  menuIpEl.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ say('> Enter — running =data packet'); runDataPacketFromMenu(); } });
+  menuContentEl.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ say('> Enter — running =data packet'); runDataPacketFromMenu(); } });
   document.getElementById('run').addEventListener('click', function(){
     var v = cmdEl.value.trim(); if (!v) return; cmdEl.value = ''; run(v);
   });
