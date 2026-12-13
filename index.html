@@ -31,13 +31,6 @@
     <p>Type a command and press Enter.</p>
     <div id="log">Virtual terminal ready.
 Type =alienx to create the terminal.</div>
-    <p class="info" id="ipLine">IP: not set</p>
-    <div id="pingMenu" style="display:none;border:1px solid #555;border-radius:8px;padding:10px;margin-top:10px;background:#000">
-      <p style="margin:0 0 8px"><b>=ping menu</b></p>
-      <label style="display:block;font-size:14px;margin-bottom:8px">IP address<br><input id="menuIp" type="text" autocomplete="off" spellcheck="false" placeholder="1.2.3.4" style="width:100%;padding:8px;font-size:16px;margin-top:4px;background:#111;color:#eee;border:1px solid #555;border-radius:6px"></label>
-      <label style="display:block;font-size:14px;margin-bottom:8px">What is in the data packet — type whatever you want<br><input id="menuContent" type="text" autocomplete="off" spellcheck="false" placeholder="Type whatever you want" style="width:100%;padding:8px;font-size:16px;margin-top:4px;background:#111;color:#eee;border:1px solid #555;border-radius:6px"></label>
-      <button id="menuEnter" type="button">Enter</button>
-    </div>
     <input id="cmd" type="text" autocomplete="off" spellcheck="false" placeholder="Type =alienx and press Enter">
     <button id="run" type="button">Enter</button>
 
@@ -52,37 +45,16 @@ Type =alienx to create the terminal.</div>
     <p>Join actions with <code>+</code>: <code>=p10xp1=16711680+p10xp2=65280</code></p>
     <p><code>=01x1</code> clears the display. <code>=01x2</code> fills it white. <code>=01x3</code> stripes. <code>=01x4</code> checkerboard. <code>=01x5</code> diagonal. Each number after <code>=01x</code> is a different function.</p>
     <p><code>=10x</code> runs its own programs inside the virtual terminal. <code>=10xdemo</code> runs the demo program.</p>
-    <p><code>=ping</code> turns the display screen red. The red screen has buttons to type numbers and letters into the IP address bar and the data packet box. Click Enter on the red screen. It runs <code>=123</code> and sends the data packet over the internet to that IP. One IP only, no ranges.</p>
-    <p><code>=123</code> sends the data packet over the internet to the IP on the red screen, with whatever you typed in the data packet box in it. The IP and what is in the packet are printed in the terminal. The packet is a frequency with vibration: 1000 Hz for 2 seconds, vibration double pulse where this device allows it, so a phone nearby can pick up the frequency and vibrate. It also sends one web request to that IP. A web page cannot send a raw network packet. No web reply does not mean the IP is down.</p>
   </div>
 
   <div class="panel">
     <h2>Screen 2 — Virtual Display</h2>
     <p>1200 x 1200 virtual pixels. Click the display to pick a pixel.</p>
-    <div id="pingScreen" style="display:none;background:#c81e1e;color:#fff;border-radius:8px;padding:14px">
-      <p style="margin:0 0 8px;font-size:18px"><b>PING</b></p>
-      <label style="display:block;font-size:14px;margin-bottom:8px">IP address bar<br><input id="pingScreenIp" type="text" autocomplete="off" spellcheck="false" placeholder="1.2.3.4" style="width:100%;padding:10px;font-size:16px;margin-top:4px;background:#fff;color:#000;border:0;border-radius:6px"></label>
-      <label style="display:block;font-size:14px;margin-bottom:8px">Data packet box<br><input id="pingScreenContent" type="text" autocomplete="off" spellcheck="false" placeholder="Type whatever you want" style="width:100%;padding:10px;font-size:16px;margin-top:4px;background:#fff;color:#000;border:0;border-radius:6px"></label>
-      <div id="pingKeyboard" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0"></div>
-      <button id="pingScreenEnter" type="button" style="background:#000;color:#fff">Enter</button>
-    </div>
     <canvas id="display" width="1200" height="1200"></canvas>
     <p class="info" id="picked">Pixel p1 — RGB 0 — R 0 G 0 B 0</p>
     <p class="info" id="lit">Lit: 0 / 1,440,000</p>
     <canvas id="zoom" width="20" height="20" aria-label="Zoomed view of the picked pixel area"></canvas>
   </div>
-</div>
-
-<div class="panel" id="portScanPanel" style="margin-top:16px">
-  <h2>Port Scan</h2>
-  <p>Browser check only. A web page cannot run Python and cannot do a real TCP port scan. This tries one web request per port you type and reports only whether something answered. No web reply does not mean a port is closed. One IP only, an IP you own. At most 20 ports per run.</p>
-  <label style="display:block;font-size:14px;margin-bottom:8px">IP address<br><input id="portScanIp" type="text" autocomplete="off" spellcheck="false" style="width:100%;padding:10px;font-size:16px;margin-top:4px;background:#000;color:#eee;border:1px solid #555;border-radius:6px"></label>
-  <label style="display:block;font-size:14px;margin-bottom:8px">Ports, separated by commas<br><input id="portScanPorts" type="text" autocomplete="off" spellcheck="false" style="width:100%;padding:10px;font-size:16px;margin-top:4px;background:#000;color:#eee;border:1px solid #555;border-radius:6px"></label>
-  <button id="portScanRun" type="button">Run port scan</button>
-  <button id="portScanPython" type="button" style="background:#333">Show Python code</button>
-  <div id="portScanOutput" style="background:#000;border:1px solid #444;border-radius:8px;padding:10px;margin-top:10px;white-space:pre-wrap;font-family:monospace;font-size:14px">Port scan output will show here.</div>
-  <pre id="portScanCode" style="display:none;background:#000;border:1px solid #444;border-radius:8px;padding:10px;overflow:auto;font-size:13px"></pre>
-  <p>Python code: run port_scan.py on your own computer with Python. It asks for one IP address and the ports you want to check. It is in this repo as port_scan.py.</p>
 </div>
 
 <script>
@@ -92,11 +64,9 @@ Type =alienx to create the terminal.</div>
   var ctx = canvas.getContext('2d');
   var image = ctx.createImageData(W, H);
   var data = image.data;
-  var pixels = new Uint32Array(TOTAL); // RGB number per pixel, 0 = black
+  var pixels = new Uint32Array(TOTAL);
   var lit = 0;
   var created = false;
-  var pingIp = null;
-  var ipLineEl = document.getElementById('ipLine');
   var logEl = document.getElementById('log');
   var cmdEl = document.getElementById('cmd');
   var pickedEl = document.getElementById('picked');
@@ -109,109 +79,9 @@ Type =alienx to create the terminal.</div>
     purple:8388736, pink:16761035, grey:8421504, gray:8421504};
 
   function say(text){ logEl.textContent += '\n' + text; logEl.scrollTop = logEl.scrollHeight; }
-  var menuEl = document.getElementById('pingMenu');
-  var menuIpEl = document.getElementById('menuIp');
-  var menuContentEl = document.getElementById('menuContent');
-  function isIp(text){
-    var o = String(text).trim().split('.');
-    return o.length === 4 && o.every(function(x){ return /^\d+$/.test(x) && Number(x) >= 0 && Number(x) <= 255; });
-  }
-  function showMenu(prefillIp){
-    if (prefillIp) menuIpEl.value = prefillIp;
-    menuEl.style.display = 'block';
-    ipLineEl.textContent = 'IP: ' + (menuIpEl.value.trim() || pingIp || 'not set');
-    say('--- MENU ---');
-    say('Type the IP address and whatever you want in the data packet in the menu above.');
-    say('Then click Enter in the menu. It automatically runs =data packet.');
-    if (menuIpEl.value.trim()) say('IP: ' + menuIpEl.value.trim());
-  }
-  var pingScreenEl = document.getElementById('pingScreen');
-  var pingScreenIpEl = document.getElementById('pingScreenIp');
-  var pingScreenContentEl = document.getElementById('pingScreenContent');
-  var activePingInput = null;
-  function hidePingScreen(){ pingScreenEl.style.display = 'none'; canvas.style.display = 'block'; }
-  function showPingScreen(prefillIp){
-    if (prefillIp){ pingScreenIpEl.value = prefillIp; menuIpEl.value = prefillIp; }
-    else if (menuIpEl.value.trim()) pingScreenIpEl.value = menuIpEl.value.trim();
-    pingScreenContentEl.value = menuContentEl.value;
-    pingScreenEl.style.display = 'block';
-    canvas.style.display = 'none';
-    ipLineEl.textContent = 'IP: ' + (pingScreenIpEl.value.trim() || 'not set');
-    say('Display screen is now red.');
-    say('Type numbers and letters with the buttons into the IP address bar and the data packet box, then click Enter on the display.');
-  }
-  function syncPingInputs(){
-    // Keep both boxes in step, whichever box the IP was typed in.
-    if (pingScreenIpEl.value.trim()) menuIpEl.value = pingScreenIpEl.value;
-    else if (menuIpEl.value.trim()) pingScreenIpEl.value = menuIpEl.value;
-    if (pingScreenContentEl.value) menuContentEl.value = pingScreenContentEl.value;
-    else if (menuContentEl.value) pingScreenContentEl.value = menuContentEl.value;
-    ipLineEl.textContent = 'IP: ' + (pingScreenIpEl.value.trim() || menuIpEl.value.trim() || 'not set');
-  }
-  function getIpAndContent(){
-    var ip = pingScreenIpEl.value.trim() || menuIpEl.value.trim();
-    var content = pingScreenContentEl.value || menuContentEl.value;
-    if (ip){ pingScreenIpEl.value = ip; menuIpEl.value = ip; }
-    if (content){ pingScreenContentEl.value = content; menuContentEl.value = content; }
-    return {ip: ip, content: content};
-  }
-  function run123(){
-    var picked = getIpAndContent();
-    var ip = picked.ip;
-    var content = picked.content;
-    if (!isIp(ip)){ say('=123 — type one IP address first, for example 1.2.3.4. IP seen: ' + (ip || 'none')); return; }
-    say('=123');
-    sendPacket(ip, content);
-  }
-  function playPacketTone(){
-    try {
-      if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
-    } catch (e) {}
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      var audio = new AC();
-      var osc = audio.createOscillator();
-      var gain = audio.createGain();
-      osc.type = 'sine'; osc.frequency.value = 1000; gain.gain.value = 0.35;
-      osc.connect(gain); gain.connect(audio.destination);
-      osc.start();
-      osc.stop(audio.currentTime + 2);
-    } catch (e) {}
-  }
-  function sendPacket(ip, content){
-    pingIp = ip;
-    ipLineEl.textContent = 'IP: ' + ip;
-    say('=data packet');
-    say('IP: ' + ip);
-    say('Data packet: ' + (content || ''));
-    say('=data packet — sending the data packet over the internet to ' + ip + '...');
-    say('Frequency: 1000 Hz for 2 seconds. Vibration: double pulse, where this device allows it. A phone nearby can pick up the frequency and vibrate.');
-    playPacketTone();
-    var start = performance.now();
-    var controller = new AbortController();
-    var timer = setTimeout(function(){ controller.abort(); }, 5000);
-    fetch('https://' + ip + '/', {method: 'POST', mode: 'no-cors', cache: 'no-store', signal: controller.signal, body: JSON.stringify({packet: content || '', ip: ip, time: new Date().toISOString()})})
-      .then(function(){
-        clearTimeout(timer);
-        say('=data packet — web request attempt finished in ' + Math.round(performance.now() - start) + ' ms to IP: ' + ip + '. This was one web request, not a raw network packet.');
-      })
-      .catch(function(err){
-        clearTimeout(timer);
-        say('=data packet — no web reply in ' + Math.round(performance.now() - start) + ' ms to IP: ' + ip + ' (' + (err && err.name ? err.name : 'no reply') + '). This does not mean the IP is down: it only means no web reply came back on https.');
-      });
-  }
-  function runDataPacketFromMenu(){
-    var picked = getIpAndContent();
-    var ip = picked.ip;
-    var content = picked.content;
-    if (!isIp(ip)){ say('=data packet — type one IP address first, for example 1.2.3.4. IP seen: ' + (ip || 'none')); return; }
-    sendPacket(ip, content);
-  }
   function rgbOf(n){ return [ (n >> 16) & 255, (n >> 8) & 255, n & 255 ]; }
 
   function setPixel(index, value){
-    // index is 0-based. value is 0..16777215.
     var old = pixels[index];
     if (old === value) return;
     if (old === 0 && value !== 0) lit++;
@@ -230,7 +100,6 @@ Type =alienx to create the terminal.</div>
   function showPixel(n){
     var rgb = rgbOf(pixels[n-1]);
     pickedEl.textContent = 'Pixel p' + n + ' — RGB ' + pixels[n-1] + ' — R ' + rgb[0] + ' G ' + rgb[1] + ' B ' + rgb[2];
-    // Zoom: 20x20 area around the pixel, drawn big.
     var x = (n - 1) % W, y = Math.floor((n - 1) / W);
     var x0 = Math.max(0, Math.min(W - 20, x - 10)), y0 = Math.max(0, Math.min(H - 20, y - 10));
     var part = ctx.getImageData(x0, y0, 20, 20);
@@ -245,7 +114,6 @@ Type =alienx to create the terminal.</div>
     return v;
   }
   function pixelList(spec){
-    // spec like "p1", "p1p2p3", "p1-p5", "all", "row1", "col1"
     spec = spec.trim().toLowerCase();
     if (spec === 'all'){
       var all = []; for (var i = 1; i <= TOTAL; i++) all.push(i); return all;
@@ -273,17 +141,11 @@ Type =alienx to create the terminal.</div>
     part = part.trim();
     if (!part) return;
     if (part === '=alienx'){
-      hidePingScreen();
       fillAll(0); paint(); created = true; showPixel(1);
       say('=alienx — terminal created. 1,440,000 virtual pixels, all black.');
       return;
     }
-    if (part === '=123'){
-      run123();
-      return;
-    }
     if (/^=01x\d+$/.test(part)){
-      hidePingScreen();
       var fn = Number(part.slice(4));
       if (fn === 1){ fillAll(0); say('=01x1 — display cleared.'); }
       else if (fn === 2){ fillAll(16777215); say('=01x2 — display filled white.'); }
@@ -306,7 +168,6 @@ Type =alienx to create the terminal.</div>
       paint(); return;
     }
     if (part === '=10x' || part === '=10xdemo'){
-      // Demo program, run inside the terminal: red diagonal, then blue border.
       fillAll(0);
       for (var d = 0; d < W; d++) setPixel(d*W+d, 16711680);
       for (var x = 0; x < W; x++){ setPixel(x, 255); setPixel((H-1)*W+x, 255); setPixel(x*W, 255); setPixel(x*W+W-1, 255); }
@@ -315,32 +176,8 @@ Type =alienx to create the terminal.</div>
       return;
     }
     if (/^=10x/.test(part)){ say(part + ' — no program with that name yet. Try =10xdemo.'); return; }
-    if (/^=data\s*packet/.test(part) || /^=datapacket/.test(part) || /^=packet/.test(part)){
-      var afterPacket = part.replace(/^=data\s*packet/, '').replace(/^=datapacket/, '').replace(/^=packet/, '').replace(/^=/, '').trim();
-      if (afterPacket && isIp(afterPacket)){ pingIp = afterPacket; menuIpEl.value = afterPacket; pingScreenIpEl.value = afterPacket; }
-      var picked2 = getIpAndContent();
-      var menuIp = picked2.ip;
-      var menuContent = picked2.content;
-      if (afterPacket && !isIp(afterPacket)) menuContent = afterPacket;
-      if (!isIp(menuIp)){
-        showMenu();
-        say('=data packet — type one IP address first, for example 1.2.3.4. IP seen: ' + (menuIp || 'none'));
-        return;
-      }
-      sendPacket(menuIp, menuContent);
-      return;
-    }
-    if (/^=ping/.test(part)){
-      var ipText = part.slice(5).replace(/^=/, '').trim();
-      if (ipText && !isIp(ipText)){ say('=ping — that is not one IPv4 address. Use one IP, for example =ping=1.2.3.4'); return; }
-      if (ipText) pingIp = ipText;
-      showMenu(ipText || null);
-      showPingScreen(ipText || null);
-      return;
-    }
     if (/^=p10x/.test(part)){
-      hidePingScreen();
-      var rest = part.slice(5); // after =p10x
+      var rest = part.slice(5);
       var eq = rest.indexOf('=');
       var spec, valueText;
       if (eq === -1){ spec = rest; valueText = null; }
@@ -363,16 +200,12 @@ Type =alienx to create the terminal.</div>
       if (list.length === 1) showPixel(list[0]);
       return;
     }
-    say(part + ' — not understood. Use =alienx, =p10x, =01x, =10x, =ping, =123, or =data packet.');
+    say(part + ' — not understood. Use =alienx, =p10x, =01x, or =10x.');
   }
 
   function run(input){
     say('> ' + input);
     var parts = String(input).split('+');
-    // A '+' inside a command is the joiner, so each part is one action.
-    // Re-add the leading '=' where a joined part lost it is not needed:
-    // joined parts in the language are written like =p10xp1=... +p10xp2=...
-    // Accept both "+p10x..." and "=p10x..." after the plus.
     for (var i = 0; i < parts.length; i++){
       var p = parts[i].trim();
       if (i > 0 && p.charAt(0) !== '=') p = '=' + p;
@@ -380,53 +213,6 @@ Type =alienx to create the terminal.</div>
     }
   }
 
-  // Red screen keyboard: number and letter buttons type into the IP bar or data packet box.
-  (function buildKeyboard(){
-    var keys = '1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ.';
-    var kb = document.getElementById('pingKeyboard');
-    keys.split('').forEach(function(ch){
-      var b = document.createElement('button');
-      b.type = 'button'; b.textContent = ch;
-      b.style.cssText = 'background:#000;color:#fff;padding:10px 12px;font-size:16px;min-width:42px';
-      b.addEventListener('click', function(){
-        var target = activePingInput || pingScreenIpEl;
-        target.value += ch; target.focus(); syncPingInputs();
-      });
-      kb.appendChild(b);
-    });
-    var back = document.createElement('button');
-    back.type = 'button'; back.textContent = 'Back';
-    back.style.cssText = 'background:#000;color:#fff;padding:10px 12px;font-size:16px';
-    back.addEventListener('click', function(){
-      var target = activePingInput || pingScreenIpEl;
-      target.value = target.value.slice(0, -1); target.focus(); syncPingInputs();
-    });
-    kb.appendChild(back);
-    var space = document.createElement('button');
-    space.type = 'button'; space.textContent = 'Space';
-    space.style.cssText = 'background:#000;color:#fff;padding:10px 12px;font-size:16px';
-    space.addEventListener('click', function(){
-      var target = activePingInput || pingScreenIpEl;
-      target.value += ' '; target.focus(); syncPingInputs();
-    });
-    kb.appendChild(space);
-  })();
-  pingScreenIpEl.addEventListener('focus', function(){ activePingInput = pingScreenIpEl; });
-  pingScreenContentEl.addEventListener('focus', function(){ activePingInput = pingScreenContentEl; });
-  pingScreenIpEl.addEventListener('input', syncPingInputs);
-  pingScreenContentEl.addEventListener('input', syncPingInputs);
-  menuIpEl.addEventListener('input', syncPingInputs);
-  menuContentEl.addEventListener('input', syncPingInputs);
-  document.getElementById('pingScreenEnter').addEventListener('click', function(){
-    say('> Enter on the display — running =123');
-    run123();
-  });
-  document.getElementById('menuEnter').addEventListener('click', function(){
-    say('> Enter — running =data packet');
-    runDataPacketFromMenu();
-  });
-  menuIpEl.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ say('> Enter — running =data packet'); runDataPacketFromMenu(); } });
-  menuContentEl.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ say('> Enter — running =data packet'); runDataPacketFromMenu(); } });
   document.getElementById('run').addEventListener('click', function(){
     var v = cmdEl.value.trim(); if (!v) return; cmdEl.value = ''; run(v);
   });
@@ -437,44 +223,6 @@ Type =alienx to create the terminal.</div>
     var y = Math.floor((e.clientY - r.top) / r.height * H);
     x = Math.max(0, Math.min(W-1, x)); y = Math.max(0, Math.min(H-1, y));
     showPixel(y*W + x + 1);
-  });
-
-  // Port Scan topic only. Its own inputs and its own output. It touches no pixels, no terminal log, no ping menu, and no data packet.
-  var portScanIpEl = document.getElementById('portScanIp');
-  var portScanPortsEl = document.getElementById('portScanPorts');
-  var portScanOutputEl = document.getElementById('portScanOutput');
-  var portScanCodeEl = document.getElementById('portScanCode');
-  function portScanSay(text){ portScanOutputEl.textContent += '\n' + text; }
-  document.getElementById('portScanPython').addEventListener('click', function(){
-    if (portScanCodeEl.style.display === 'block'){ portScanCodeEl.style.display = 'none'; return; }
-    fetch('port_scan.py').then(function(r){ return r.text(); }).then(function(t){ portScanCodeEl.textContent = t; portScanCodeEl.style.display = 'block'; }).catch(function(){ portScanCodeEl.textContent = 'Python code is in port_scan.py in this repo. Run it on your own computer with Python.'; portScanCodeEl.style.display = 'block'; });
-  });
-  document.getElementById('portScanRun').addEventListener('click', function(){
-    var ip = portScanIpEl.value.trim();
-    var portsText = portScanPortsEl.value.trim();
-    portScanOutputEl.textContent = 'IP: ' + ip;
-    if (!isIp(ip)){ portScanSay('Type one IP address first.'); return; }
-    var ports = [];
-    var ok = Boolean(portsText);
-    portsText.split(',').forEach(function(p){
-      var n = Number(p.trim());
-      if (!p.trim() || isNaN(n) || n < 1 || n > 65535) ok = false; else ports.push(n);
-    });
-    if (!ok || !ports.length){ portScanSay('Type ports as numbers, separated by commas.'); return; }
-    if (ports.length > 20){ portScanSay('At most 20 ports per run. You typed ' + ports.length + '.'); return; }
-    portScanSay('Browser check only. A web page cannot run Python and cannot do a real TCP port scan.');
-    var i = 0;
-    function nextPort(){
-      if (i >= ports.length){ portScanSay('Done.'); return; }
-      var port = ports[i++];
-      var start = performance.now();
-      var controller = new AbortController();
-      var timer = setTimeout(function(){ controller.abort(); }, 3000);
-      fetch('https://' + ip + ':' + port + '/', {mode: 'no-cors', cache: 'no-store', signal: controller.signal})
-        .then(function(){ clearTimeout(timer); portScanSay('Port ' + port + ': answered in ' + Math.round(performance.now() - start) + ' ms (web reply only).'); nextPort(); })
-        .catch(function(err){ clearTimeout(timer); portScanSay('Port ' + port + ': no web reply in ' + Math.round(performance.now() - start) + ' ms (' + (err && err.name ? err.name : 'no reply') + '). This does not mean the port is closed.'); nextPort(); });
-    }
-    nextPort();
   });
 
   fillAll(0); paint(); showPixel(1);
