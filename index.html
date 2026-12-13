@@ -45,6 +45,7 @@ Type =alienx to create the terminal.</div>
     <p>Join actions with <code>+</code>: <code>=p10xp1=16711680+p10xp2=65280</code></p>
     <p><code>=01x1</code> clears the display. <code>=01x2</code> fills it white. <code>=01x3</code> stripes. <code>=01x4</code> checkerboard. <code>=01x5</code> diagonal. Each number after <code>=01x</code> is a different function.</p>
     <p><code>=10x</code> runs its own programs inside the virtual terminal. <code>=10xdemo</code> runs the demo program.</p>
+    <p><code>=ping=1.2.3.4</code> checks one IP address. One IP only, no ranges. A web page cannot send a real ICMP ping, so this is a browser web-connection check to that IP, not an ICMP ping. If it gets a web reply, pixel 1 turns green. If it gets no web reply, pixel 1 turns red. No web reply does not mean the IP is down.</p>
   </div>
 
   <div class="panel">
@@ -180,6 +181,31 @@ Type =alienx to create the terminal.</div>
       return;
     }
     if (/^=10x/.test(part)){ say(part + ' — no program with that name yet. Try =10xdemo.'); return; }
+    if (/^=ping/.test(part)){
+      var ipText = part.slice(5).replace(/^=/, '').trim();
+      if (!ipText){ say('=ping — add one IP, for example =ping=1.2.3.4'); return; }
+      var octets = ipText.split('.');
+      var okIp = octets.length === 4 && octets.every(function(o){ return /^\d+$/.test(o) && Number(o) >= 0 && Number(o) <= 255; });
+      if (!okIp){ say('=ping — that is not one IPv4 address. Use one IP, for example =ping=1.2.3.4'); return; }
+      say('=ping ' + ipText + ' — browser web-connection check started. One IP only. This is not an ICMP ping: a web page cannot send ICMP ping packets.');
+      var start = performance.now();
+      var controller = new AbortController();
+      var timer = setTimeout(function(){ controller.abort(); }, 5000);
+      fetch('https://' + ipText + '/', {mode: 'no-cors', cache: 'no-store', signal: controller.signal})
+        .then(function(){
+          clearTimeout(timer);
+          var ms = Math.round(performance.now() - start);
+          setPixel(0, 65280); paint(); showPixel(1);
+          say('=ping ' + ipText + ' — web reply in ' + ms + ' ms. Pixel p1 is green.');
+        })
+        .catch(function(err){
+          clearTimeout(timer);
+          var ms = Math.round(performance.now() - start);
+          setPixel(0, 16711680); paint(); showPixel(1);
+          say('=ping ' + ipText + ' — no web reply in ' + ms + ' ms (' + (err && err.name ? err.name : 'no reply') + '). Pixel p1 is red. This does not mean the IP is down: it only means no web reply came back on https.');
+        });
+      return;
+    }
     if (/^=p10x/.test(part)){
       var rest = part.slice(5); // after =p10x
       var eq = rest.indexOf('=');
@@ -204,7 +230,7 @@ Type =alienx to create the terminal.</div>
       if (list.length === 1) showPixel(list[0]);
       return;
     }
-    say(part + ' — not understood. Use =alienx, =p10x, =01x, or =10x.');
+    say(part + ' — not understood. Use =alienx, =p10x, =01x, =10x, or =ping.');
   }
 
   function run(input){
