@@ -31,6 +31,7 @@
     <p>Type a command and press Enter.</p>
     <div id="log">Virtual terminal ready.
 Type =alienx to create the terminal.</div>
+    <p class="info" id="ipLine">IP: not set</p>
     <input id="cmd" type="text" autocomplete="off" spellcheck="false" placeholder="Type =alienx and press Enter">
     <button id="run" type="button">Enter</button>
 
@@ -45,7 +46,8 @@ Type =alienx to create the terminal.</div>
     <p>Join actions with <code>+</code>: <code>=p10xp1=16711680+p10xp2=65280</code></p>
     <p><code>=01x1</code> clears the display. <code>=01x2</code> fills it white. <code>=01x3</code> stripes. <code>=01x4</code> checkerboard. <code>=01x5</code> diagonal. Each number after <code>=01x</code> is a different function.</p>
     <p><code>=10x</code> runs its own programs inside the virtual terminal. <code>=10xdemo</code> runs the demo program.</p>
-    <p><code>=ping=1.2.3.4</code> checks one IP address. One IP only, no ranges. A web page cannot send a real ICMP ping, so this is a browser web-connection check to that IP, not an ICMP ping. It only tells you in the terminal. It does not change any pixel. No web reply does not mean the IP is down.</p>
+    <p><code>=ping=1.2.3.4</code> checks one IP address. One IP only, no ranges. A web page cannot send a real ICMP ping, so this is a browser web-connection check to that IP, not an ICMP ping. It only tells you in the terminal. It does not change any pixel. No web reply does not mean the IP is down. Setting the IP shows a menu in the terminal.</p>
+    <p><code>=packet</code> sends the packet out to the IP you set with <code>=ping</code>. Type <code>=packet</code> and press Enter. The IP is printed in the terminal. A web page cannot send a raw network packet, so this is one web request to that IP, not a raw packet. It does not change any pixel.</p>
   </div>
 
   <div class="panel">
@@ -68,6 +70,8 @@ Type =alienx to create the terminal.</div>
   var pixels = new Uint32Array(TOTAL); // RGB number per pixel, 0 = black
   var lit = 0;
   var created = false;
+  var pingIp = null;
+  var ipLineEl = document.getElementById('ipLine');
   var logEl = document.getElementById('log');
   var cmdEl = document.getElementById('cmd');
   var pickedEl = document.getElementById('picked');
@@ -80,6 +84,29 @@ Type =alienx to create the terminal.</div>
     purple:8388736, pink:16761035, grey:8421504, gray:8421504};
 
   function say(text){ logEl.textContent += '\n' + text; logEl.scrollTop = logEl.scrollHeight; }
+  function showMenu(){
+    ipLineEl.textContent = 'IP: ' + (pingIp || 'not set');
+    if (!pingIp) return;
+    say('--- MENU ---');
+    say('IP: ' + pingIp);
+    say('Type =packet and press Enter to send the packet out to this IP.');
+  }
+  function sendPacket(ip){
+    say('IP: ' + ip);
+    say('=packet — sending the packet out to ' + ip + '...');
+    var start = performance.now();
+    var controller = new AbortController();
+    var timer = setTimeout(function(){ controller.abort(); }, 5000);
+    fetch('https://' + ip + '/', {method: 'POST', mode: 'no-cors', cache: 'no-store', signal: controller.signal, body: JSON.stringify({packet: 'data packet', ip: ip, time: new Date().toISOString()})})
+      .then(function(){
+        clearTimeout(timer);
+        say('=packet — web request attempt finished in ' + Math.round(performance.now() - start) + ' ms to IP: ' + ip + '. This was one web request, not a raw network packet.');
+      })
+      .catch(function(err){
+        clearTimeout(timer);
+        say('=packet — no web reply in ' + Math.round(performance.now() - start) + ' ms to IP: ' + ip + ' (' + (err && err.name ? err.name : 'no reply') + '). This does not mean the IP is down: it only means no web reply came back on https.');
+      });
+  }
   function rgbOf(n){ return [ (n >> 16) & 255, (n >> 8) & 255, n & 255 ]; }
 
   function setPixel(index, value){
@@ -181,12 +208,27 @@ Type =alienx to create the terminal.</div>
       return;
     }
     if (/^=10x/.test(part)){ say(part + ' — no program with that name yet. Try =10xdemo.'); return; }
+    if (/^=packet/.test(part)){
+      var packetIp = part.slice(7).replace(/^=/, '').trim();
+      if (packetIp){
+        var pOctets = packetIp.split('.');
+        var pOk = pOctets.length === 4 && pOctets.every(function(o){ return /^\d+$/.test(o) && Number(o) >= 0 && Number(o) <= 255; });
+        if (!pOk){ say('=packet — that is not one IPv4 address. Use one IP, for example =packet=1.2.3.4'); return; }
+        pingIp = packetIp;
+        showMenu();
+      }
+      if (!pingIp){ say('=packet — no IP is set. Set one first, for example =ping=1.2.3.4'); return; }
+      sendPacket(pingIp);
+      return;
+    }
     if (/^=ping/.test(part)){
       var ipText = part.slice(5).replace(/^=/, '').trim();
       if (!ipText){ say('=ping — add one IP, for example =ping=1.2.3.4'); return; }
       var octets = ipText.split('.');
       var okIp = octets.length === 4 && octets.every(function(o){ return /^\d+$/.test(o) && Number(o) >= 0 && Number(o) <= 255; });
       if (!okIp){ say('=ping — that is not one IPv4 address. Use one IP, for example =ping=1.2.3.4'); return; }
+      pingIp = ipText;
+      showMenu();
       say('=ping ' + ipText + ' — browser web-connection check started. One IP only. This is not an ICMP ping: a web page cannot send ICMP ping packets.');
       var start = performance.now();
       var controller = new AbortController();
@@ -228,7 +270,7 @@ Type =alienx to create the terminal.</div>
       if (list.length === 1) showPixel(list[0]);
       return;
     }
-    say(part + ' — not understood. Use =alienx, =p10x, =01x, =10x, or =ping.');
+    say(part + ' — not understood. Use =alienx, =p10x, =01x, =10x, =ping, or =packet.');
   }
 
   function run(input){
