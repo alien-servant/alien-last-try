@@ -73,6 +73,18 @@ Type =alienx to create the terminal.</div>
   </div>
 </div>
 
+<div class="panel" id="portScanPanel" style="margin-top:16px">
+  <h2>Port Scan</h2>
+  <p>Browser check only. A web page cannot run Python and cannot do a real TCP port scan. This tries one web request per port you type and reports only whether something answered. No web reply does not mean a port is closed. One IP only, an IP you own. At most 20 ports per run.</p>
+  <label style="display:block;font-size:14px;margin-bottom:8px">IP address<br><input id="portScanIp" type="text" autocomplete="off" spellcheck="false" style="width:100%;padding:10px;font-size:16px;margin-top:4px;background:#000;color:#eee;border:1px solid #555;border-radius:6px"></label>
+  <label style="display:block;font-size:14px;margin-bottom:8px">Ports, separated by commas<br><input id="portScanPorts" type="text" autocomplete="off" spellcheck="false" style="width:100%;padding:10px;font-size:16px;margin-top:4px;background:#000;color:#eee;border:1px solid #555;border-radius:6px"></label>
+  <button id="portScanRun" type="button">Run port scan</button>
+  <button id="portScanPython" type="button" style="background:#333">Show Python code</button>
+  <div id="portScanOutput" style="background:#000;border:1px solid #444;border-radius:8px;padding:10px;margin-top:10px;white-space:pre-wrap;font-family:monospace;font-size:14px">Port scan output will show here.</div>
+  <pre id="portScanCode" style="display:none;background:#000;border:1px solid #444;border-radius:8px;padding:10px;overflow:auto;font-size:13px"></pre>
+  <p>Python code: run port_scan.py on your own computer with Python. It asks for one IP address and the ports you want to check. It is in this repo as port_scan.py.</p>
+</div>
+
 <script>
 (function(){
   var W = 1200, H = 1200, TOTAL = W * H;
@@ -425,6 +437,44 @@ Type =alienx to create the terminal.</div>
     var y = Math.floor((e.clientY - r.top) / r.height * H);
     x = Math.max(0, Math.min(W-1, x)); y = Math.max(0, Math.min(H-1, y));
     showPixel(y*W + x + 1);
+  });
+
+  // Port Scan topic only. Its own inputs and its own output. It touches no pixels, no terminal log, no ping menu, and no data packet.
+  var portScanIpEl = document.getElementById('portScanIp');
+  var portScanPortsEl = document.getElementById('portScanPorts');
+  var portScanOutputEl = document.getElementById('portScanOutput');
+  var portScanCodeEl = document.getElementById('portScanCode');
+  function portScanSay(text){ portScanOutputEl.textContent += '\n' + text; }
+  document.getElementById('portScanPython').addEventListener('click', function(){
+    if (portScanCodeEl.style.display === 'block'){ portScanCodeEl.style.display = 'none'; return; }
+    fetch('port_scan.py').then(function(r){ return r.text(); }).then(function(t){ portScanCodeEl.textContent = t; portScanCodeEl.style.display = 'block'; }).catch(function(){ portScanCodeEl.textContent = 'Python code is in port_scan.py in this repo. Run it on your own computer with Python.'; portScanCodeEl.style.display = 'block'; });
+  });
+  document.getElementById('portScanRun').addEventListener('click', function(){
+    var ip = portScanIpEl.value.trim();
+    var portsText = portScanPortsEl.value.trim();
+    portScanOutputEl.textContent = 'IP: ' + ip;
+    if (!isIp(ip)){ portScanSay('Type one IP address first.'); return; }
+    var ports = [];
+    var ok = Boolean(portsText);
+    portsText.split(',').forEach(function(p){
+      var n = Number(p.trim());
+      if (!p.trim() || isNaN(n) || n < 1 || n > 65535) ok = false; else ports.push(n);
+    });
+    if (!ok || !ports.length){ portScanSay('Type ports as numbers, separated by commas.'); return; }
+    if (ports.length > 20){ portScanSay('At most 20 ports per run. You typed ' + ports.length + '.'); return; }
+    portScanSay('Browser check only. A web page cannot run Python and cannot do a real TCP port scan.');
+    var i = 0;
+    function nextPort(){
+      if (i >= ports.length){ portScanSay('Done.'); return; }
+      var port = ports[i++];
+      var start = performance.now();
+      var controller = new AbortController();
+      var timer = setTimeout(function(){ controller.abort(); }, 3000);
+      fetch('https://' + ip + ':' + port + '/', {mode: 'no-cors', cache: 'no-store', signal: controller.signal})
+        .then(function(){ clearTimeout(timer); portScanSay('Port ' + port + ': answered in ' + Math.round(performance.now() - start) + ' ms (web reply only).'); nextPort(); })
+        .catch(function(err){ clearTimeout(timer); portScanSay('Port ' + port + ': no web reply in ' + Math.round(performance.now() - start) + ' ms (' + (err && err.name ? err.name : 'no reply') + '). This does not mean the port is closed.'); nextPort(); });
+    }
+    nextPort();
   });
 
   fillAll(0); paint(); showPixel(1);
