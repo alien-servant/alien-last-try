@@ -129,15 +129,25 @@ Type =alienx to create the terminal.</div>
     say('Type numbers and letters with the buttons into the IP address bar and the data packet box, then click Enter on the display.');
   }
   function syncPingInputs(){
-    menuIpEl.value = pingScreenIpEl.value;
-    menuContentEl.value = pingScreenContentEl.value;
-    ipLineEl.textContent = 'IP: ' + (pingScreenIpEl.value.trim() || 'not set');
+    // Keep both boxes in step, whichever box the IP was typed in.
+    if (pingScreenIpEl.value.trim()) menuIpEl.value = pingScreenIpEl.value;
+    else if (menuIpEl.value.trim()) pingScreenIpEl.value = menuIpEl.value;
+    if (pingScreenContentEl.value) menuContentEl.value = pingScreenContentEl.value;
+    else if (menuContentEl.value) pingScreenContentEl.value = menuContentEl.value;
+    ipLineEl.textContent = 'IP: ' + (pingScreenIpEl.value.trim() || menuIpEl.value.trim() || 'not set');
+  }
+  function getIpAndContent(){
+    var ip = pingScreenIpEl.value.trim() || menuIpEl.value.trim();
+    var content = pingScreenContentEl.value || menuContentEl.value;
+    if (ip){ pingScreenIpEl.value = ip; menuIpEl.value = ip; }
+    if (content){ pingScreenContentEl.value = content; menuContentEl.value = content; }
+    return {ip: ip, content: content};
   }
   function run123(){
-    syncPingInputs();
-    var ip = pingScreenIpEl.value.trim();
-    var content = pingScreenContentEl.value;
-    if (!isIp(ip)){ say('=123 — type one IP address on the red screen first, for example 1.2.3.4'); return; }
+    var picked = getIpAndContent();
+    var ip = picked.ip;
+    var content = picked.content;
+    if (!isIp(ip)){ say('=123 — type one IP address first, for example 1.2.3.4. IP seen: ' + (ip || 'none')); return; }
     say('=123');
     sendPacket(ip, content);
   }
@@ -180,9 +190,10 @@ Type =alienx to create the terminal.</div>
       });
   }
   function runDataPacketFromMenu(){
-    var ip = menuIpEl.value.trim();
-    var content = menuContentEl.value;
-    if (!isIp(ip)){ say('=data packet — type one IP address in the menu first, for example 1.2.3.4'); return; }
+    var picked = getIpAndContent();
+    var ip = picked.ip;
+    var content = picked.content;
+    if (!isIp(ip)){ say('=data packet — type one IP address first, for example 1.2.3.4. IP seen: ' + (ip || 'none')); return; }
     sendPacket(ip, content);
   }
   function rgbOf(n){ return [ (n >> 16) & 255, (n >> 8) & 255, n & 255 ]; }
@@ -294,13 +305,14 @@ Type =alienx to create the terminal.</div>
     if (/^=10x/.test(part)){ say(part + ' — no program with that name yet. Try =10xdemo.'); return; }
     if (/^=data\s*packet/.test(part) || /^=datapacket/.test(part) || /^=packet/.test(part)){
       var afterPacket = part.replace(/^=data\s*packet/, '').replace(/^=datapacket/, '').replace(/^=packet/, '').replace(/^=/, '').trim();
-      if (afterPacket && isIp(afterPacket)){ pingIp = afterPacket; menuIpEl.value = afterPacket; }
-      var menuIp = menuIpEl.value.trim();
-      var menuContent = menuContentEl.value;
+      if (afterPacket && isIp(afterPacket)){ pingIp = afterPacket; menuIpEl.value = afterPacket; pingScreenIpEl.value = afterPacket; }
+      var picked2 = getIpAndContent();
+      var menuIp = picked2.ip;
+      var menuContent = picked2.content;
       if (afterPacket && !isIp(afterPacket)) menuContent = afterPacket;
       if (!isIp(menuIp)){
         showMenu();
-        say('=data packet — type one IP address in the menu first, for example 1.2.3.4');
+        say('=data packet — type one IP address first, for example 1.2.3.4. IP seen: ' + (menuIp || 'none'));
         return;
       }
       sendPacket(menuIp, menuContent);
@@ -391,6 +403,8 @@ Type =alienx to create the terminal.</div>
   pingScreenContentEl.addEventListener('focus', function(){ activePingInput = pingScreenContentEl; });
   pingScreenIpEl.addEventListener('input', syncPingInputs);
   pingScreenContentEl.addEventListener('input', syncPingInputs);
+  menuIpEl.addEventListener('input', syncPingInputs);
+  menuContentEl.addEventListener('input', syncPingInputs);
   document.getElementById('pingScreenEnter').addEventListener('click', function(){
     say('> Enter on the display — running =123');
     run123();
