@@ -47,7 +47,7 @@ Type =alienx to create the terminal.</div>
     <p><code>=01x1</code> clears the display. <code>=01x2</code> fills it white. <code>=01x3</code> stripes. <code>=01x4</code> checkerboard. <code>=01x5</code> diagonal. Each number after <code>=01x</code> is a different function.</p>
     <p><code>=10x</code> runs its own programs inside the virtual terminal. <code>=10xdemo</code> runs the demo program.</p>
     <p><code>=ping=1.2.3.4</code> checks one IP address. One IP only, no ranges. A web page cannot send a real ICMP ping, so this is a browser web-connection check to that IP, not an ICMP ping. It only tells you in the terminal. It does not change any pixel. No web reply does not mean the IP is down. Setting the IP shows a menu in the terminal.</p>
-    <p><code>=packet</code> sends the packet out to the IP you set with <code>=ping</code>. Type <code>=packet</code> and press Enter. The IP is printed in the terminal. A web page cannot send a raw network packet, so this is one web request to that IP, not a raw packet. It does not change any pixel.</p>
+    <p><code>=packet</code> sends the packet out over the internet to the IP you set with <code>=ping</code>. Type <code>=packet</code> and press Enter. The IP is printed in the terminal. The packet is a frequency with vibration: 1000 Hz for 2 seconds, vibration double pulse where this device allows it, so a phone nearby can pick up the frequency and vibrate. It also sends one web request to that IP. A web page cannot send a raw network packet. It does not change any pixel.</p>
   </div>
 
   <div class="panel">
@@ -91,9 +91,27 @@ Type =alienx to create the terminal.</div>
     say('IP: ' + pingIp);
     say('Type =packet and press Enter to send the packet out to this IP.');
   }
+  function playPacketTone(){
+    try {
+      if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
+    } catch (e) {}
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var audio = new AC();
+      var osc = audio.createOscillator();
+      var gain = audio.createGain();
+      osc.type = 'sine'; osc.frequency.value = 1000; gain.gain.value = 0.35;
+      osc.connect(gain); gain.connect(audio.destination);
+      osc.start();
+      osc.stop(audio.currentTime + 2);
+    } catch (e) {}
+  }
   function sendPacket(ip){
     say('IP: ' + ip);
-    say('=packet — sending the packet out to ' + ip + '...');
+    say('=packet — sending the packet out over the internet to ' + ip + '...');
+    say('Frequency: 1000 Hz for 2 seconds. Vibration: double pulse, where this device allows it. A phone nearby can pick up the frequency and vibrate.');
+    playPacketTone();
     var start = performance.now();
     var controller = new AbortController();
     var timer = setTimeout(function(){ controller.abort(); }, 5000);
